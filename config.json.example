@@ -1,0 +1,5 @@
+{
+    "hotreload": true,
+    "debug": false,
+    "dataTablesRelativePath": "../../../../../Content/DataTables"
+}
