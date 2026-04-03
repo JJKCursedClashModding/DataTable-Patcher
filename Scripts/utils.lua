@@ -432,7 +432,8 @@ local function applyPatchFileToDataTable(dt, absPath, relPath, FNameFields, AddR
 
     local ok, matched, added, errors, rowsInFile = applyDecodedDataTableJson(dt, data, FNameFields, AddRows)
     config.debugPrint(string.format(
-        "[BetterGameplay] Applied %s | rows_in_file=%d edited=%d added=%d errors=%d\n",
+        "[BetterGameplay] Applied: %s\n"
+            .. "  Rows in JSON: %d   |   Edited: %d   |   Added: %d   |   Errors: %d\n",
         relPath, rowsInFile, matched, added, errors
     ))
     return ok
