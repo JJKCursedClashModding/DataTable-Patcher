@@ -51,7 +51,7 @@ local function EnsureDataDirectoryExists()
             if not a then
                 local ok, err = lfs.mkdir(accumulated)
                 if not ok then
-                    config.debugPrint("[BetterGameplay] Error: could not create directory " .. tostring(accumulated) .. ": " .. tostring(err) .. "\n")
+                    config.Log("[BetterGameplay] Error: could not create directory " .. tostring(accumulated) .. ": " .. tostring(err) .. "\n")
                     return false
                 end
             end
@@ -384,7 +384,7 @@ local function applyDecodedDataTableJson(dt, data, FNameFields, AddRows)
                 if ok then
                     matchedCount = matchedCount + 1
                 else
-                    config.debugPrint(string.format("[BetterGameplay] Error row %s: %s\n", nameStr, err))
+                    config.Log(string.format("[BetterGameplay] Error row %s: %s\n", nameStr, err))
                     errorCount = errorCount + 1
                 end
             elseif AddRows then
@@ -400,12 +400,12 @@ local function applyDecodedDataTableJson(dt, data, FNameFields, AddRows)
                         if ok then
                             addCount = addCount + 1
                         else
-                            config.debugPrint(string.format("[BetterGameplay] Error new row %s: %s\n", nameStr, err))
+                            config.Log(string.format("[BetterGameplay] Error new row %s: %s\n", nameStr, err))
                             errorCount = errorCount + 1
                         end
                     end
                 else
-                    config.debugPrint(string.format("[BetterGameplay] Error AddRow %s: %s\n", nameStr, errAdd))
+                    config.Log(string.format("[BetterGameplay] Error AddRow %s: %s\n", nameStr, errAdd))
                     errorCount = errorCount + 1
                 end
             end
@@ -418,7 +418,7 @@ end
 local function applyPatchFileToDataTable(dt, absPath, relPath, FNameFields, AddRows)
     local file = io.open(absPath, "r")
     if not file then
-        config.debugPrint("[BetterGameplay] Error: could not open " .. relPath .. "\n")
+        config.Log("[BetterGameplay] Error: could not open " .. relPath .. "\n")
         return false
     end
     local content = file:read("*all")
@@ -426,12 +426,12 @@ local function applyPatchFileToDataTable(dt, absPath, relPath, FNameFields, AddR
 
     local data = json.decode(content)
     if not data or type(data) ~= "table" then
-        config.debugPrint("[BetterGameplay] Error: invalid JSON " .. relPath .. "\n")
+        config.Log("[BetterGameplay] Error: invalid JSON " .. relPath .. "\n")
         return false
     end
 
     local ok, matched, added, errors, rowsInFile = applyDecodedDataTableJson(dt, data, FNameFields, AddRows)
-    config.debugPrint(string.format(
+    config.Log(string.format(
         "[BetterGameplay] Applied: %s\n"
             .. "  Rows in JSON: %d   |   Edited: %d   |   Added: %d   |   Errors: %d\n",
         relPath, rowsInFile, matched, added, errors
@@ -470,18 +470,18 @@ local function ApplyAllDiscoveredPatches(getPatchOptions)
         table.sort(paths)
 
         if #base < 6 or not base:lower():match("%.json$") then
-            config.debugPrint("[BetterGameplay] Warning: skip non-json file name " .. tostring(base) .. "\n")
+            config.Log("[BetterGameplay] Warning: skip non-json file name " .. tostring(base) .. "\n")
         else
             local stem = base:sub(1, #base - 5)
             local tableName, tableIndex = parseDataTableJsonStem(stem)
             if not tableName then
-                config.debugPrint("[BetterGameplay] Warning: skip unknown DataTable file name " .. base .. "\n")
+                config.Log("[BetterGameplay] Warning: skip unknown DataTable file name " .. base .. "\n")
             else
                 local fullTableName = buildFullTableName(tableName, tableIndex)
                 local tablePath = "/Game/DataTables/" .. fullTableName .. "." .. fullTableName
                 local dt = StaticFindObject(tablePath)
                 if not dt or not dt:IsValid() then
-                    config.debugPrint("[BetterGameplay] Error: table not loaded yet " .. tablePath .. " (skipping " .. base .. ")\n")
+                    config.Log("[BetterGameplay] Error: table not loaded yet " .. tablePath .. " (skipping " .. base .. ")\n")
                     allOk = false
                 else
                     local fNameFields, AddRows = getPatchOptions(tableName, tableIndex)
@@ -519,7 +519,7 @@ local function PrintDataTableRows(TableName, TableIndex, FieldsToPrint, RowNames
             end)
             line = line .. string.format("| %s: %s ", field, val)
         end
-        config.debugPrint(line)
+        config.Log(line)
     end
 
     local function tryFindRow(nameStr)
@@ -537,7 +537,7 @@ local function PrintDataTableRows(TableName, TableIndex, FieldsToPrint, RowNames
             if row then
                 printRowLine(nameStr, row)
             else
-                config.debugPrint(string.format("[BetterGameplay] PrintDataTableRows: row not found %q in %s\n", nameStr, fullTableName))
+                config.Log(string.format("[BetterGameplay] PrintDataTableRows: row not found %q in %s\n", nameStr, fullTableName))
             end
         end
         return

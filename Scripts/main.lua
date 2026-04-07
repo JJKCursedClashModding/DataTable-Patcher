@@ -21,7 +21,7 @@ NotifyOnNewObject("/Script/LevelSequence.LevelSequencePlayer", function(Player)
             local Settings = Player:GetPropertyValue("PlaybackSettings")
             if Settings then
                 Settings.PlayRate = ANIMATION_SPEED
-                config.debugPrint("[Mod] Set PlayRate via Settings")
+                config.Log("[Mod] Set PlayRate via Settings")
             end
         end
     end)
@@ -63,12 +63,12 @@ end
 
 RegisterBeginPlayPostHook(ApplyPlayerSpeedIncrease)
 
-config.debugPrint("[BetterGameplay] Animation speed set to: " .. ANIMATION_SPEED .. "\n")
-config.debugPrint("[BetterGameplay] Physics speed set to: " .. PHYSICS_SPEED .. "\n")
+config.Log("[BetterGameplay] Animation speed set to: " .. ANIMATION_SPEED .. "\n")
+config.Log("[BetterGameplay] Physics speed set to: " .. PHYSICS_SPEED .. "\n")
 
 
 local function InitializeDataTables()
-	config.debugPrint("[BetterGameplay] Scanning Content/DataTables (subfolders) and applying patches \n")
+	config.Log("[BetterGameplay] Scanning Content/DataTables (subfolders) and applying patches \n")
 	return utils.ApplyAllDiscoveredPatches(fields.GetPatchOptions)
 end
 
