@@ -300,31 +300,17 @@ end
 --- FNameFields: nil | { fieldName = true, ... } | { fieldName = "map", ... }
 ---   true  -> scalar FName field
 ---   "map" -> TArray<FName>: stored as { [FName(v)] = true } for O(1) lookup
----   FNameFields["*"] = true -> all string leaves at this level use FName
---- Also auto-detects ID, Id_* and *FileName keys regardless of FNameFields.
---- forceFName: propagated into nested struct merges when useStar is active.
 local function isStructLike(x)
     return type(x) == "table" or type(x) == "userdata"
-end
-
-local function jsonKeyUsesFName(key)
-    if type(key) ~= "string" then return false end
-    if key == "ID" then return true end
-    if key:sub(1, 3) == "Id_" then return true end
-    if key:match("FileName$") then return true end
-    return false
 end
 
 local function MergeTable(row, jsonRow, FNameFields, forceFName)
     if not row or type(jsonRow) ~= "table" then return end
 
-    local useStar = FNameFields and FNameFields["*"]
-
     for key, val in pairs(jsonRow) do
-        local fieldSpec  = FNameFields and FNameFields[key]   -- true | "map" | nil
-        local wantFName  = forceFName or useStar or (fieldSpec ~= nil) or jsonKeyUsesFName(key)
-        -- Use map storage only when the field is explicitly tagged "map" (not when forced by * or auto-detect).
-        local wantMap    = (fieldSpec == "map")
+        local fieldSpec = FNameFields and FNameFields[key]   -- true | "map" | nil
+        local wantFName = forceFName or (fieldSpec ~= nil)
+        local wantMap   = (fieldSpec == "map")
 
         if type(val) == "table" then
             local dest = row[key]
