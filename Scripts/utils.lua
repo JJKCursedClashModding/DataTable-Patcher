@@ -33,6 +33,20 @@ end
 
 local okLfs, lfs = pcall(require, "lfs")
 
+-- Cached once at first use: the normalised absolute path to the data directory.
+-- Avoids repeated debug.getinfo + regex on every hot-reload poll tick.
+local _dataDirNorm = nil
+local function getDataDirNorm()
+    if not _dataDirNorm then
+        _dataDirNorm = normalizeDirForListing(GetDataDirectoryPath())
+    end
+    return _dataDirNorm
+end
+
+-- Cached list of rel paths under the data dir; invalidated by SyncDataJsonFilesBaseline
+-- after each successful apply so that new/removed files are picked up next cycle.
+local _cachedRelPaths = nil
+
 --- Ensures Content/DataTables exists (recursive when LuaFileSystem is available).
 local function EnsureDataDirectoryExists()
     local path = GetDataDirectoryPath()
@@ -76,35 +90,34 @@ end
 --- Paths like subdir/File.json under Content/DataTables (JSON only in immediate subfolders).
 local function enumeratePatchJsonRelPathsCmd(rootNorm)
     local out = {}
-    local q = rootNorm:gsub("/", "\\")
-    local h = io.popen('cmd /c dir /b /ad "' .. q .. '" 2>nul')
+    -- Single spawn using cmd for-loops to emit "subdir\file.json" pairs directly.
+    -- This avoids the path-resolution mismatch that occurs when the rootNorm
+    -- contains ".." components: dir /b /s returns fully-resolved paths, but our
+    -- rootNorm string is unresolved, so prefix-stripping would fail.
+    -- %~nxd = name of the subdirectory, %~nxf = name of the JSON file.
+    local q = (rootNorm:gsub("[\\/]+$", "")):gsub("/", "\\")
+    local h = io.popen('cmd /c for /d %d in ("' .. q .. '\\*") do @for %f in ("%d\\*.json") do @echo %~nxd\\%~nxf 2>nul')
     if not h then return out end
-    local subs = {}
     for line in h:lines() do
         line = line:match("^%s*(.-)%s*$")
-        if line and line ~= "" then subs[#subs + 1] = line end
-    end
-    h:close()
-    table.sort(subs)
-    for _, sub in ipairs(subs) do
-        local subq = q .. sub
-        local h2 = io.popen('cmd /c dir /b "' .. subq .. '\\*.json" 2>nul')
-        if h2 then
-            for line in h2:lines() do
-                line = line:match("^%s*(.-)%s*$")
-                if line and line ~= "" and line:sub(1, 1) ~= "_" then
-                    out[#out + 1] = sub:gsub("\\", "/") .. "/" .. line:gsub("\\", "/")
+        if line and line ~= "" then
+            local sep1 = line:find("[/\\]")
+            if sep1 then
+                local fname = line:sub(sep1 + 1)
+                if fname:sub(1, 1) ~= "_" then
+                    out[#out + 1] = line:gsub("\\", "/")
                 end
             end
-            h2:close()
         end
     end
+    h:close()
     table.sort(out)
     return out
 end
 
 local function enumeratePatchJsonRelPaths()
-    local rootNorm = normalizeDirForListing(GetDataDirectoryPath())
+    if _cachedRelPaths then return _cachedRelPaths end
+    local rootNorm = getDataDirNorm()
     local out = {}
     if okLfs and lfs and lfs.dir and lfs.attributes then
         for sub in lfs.dir(rootNorm) do
@@ -122,9 +135,11 @@ local function enumeratePatchJsonRelPaths()
             end
         end
         table.sort(out)
-        return out
+    else
+        out = enumeratePatchJsonRelPathsCmd(rootNorm)
     end
-    return enumeratePatchJsonRelPathsCmd(rootNorm)
+    _cachedRelPaths = out
+    return _cachedRelPaths
 end
 
 --- Fingerprint for change detection: mod time + size if lfs, else size + djb2 hash (full read).
@@ -148,7 +163,7 @@ end
 
 --- Map: rel path (subdir/file.json) -> fingerprint for hot reload.
 local function captureDataJsonSnapshot()
-    local rootNorm = normalizeDirForListing(GetDataDirectoryPath())
+    local rootNorm = getDataDirNorm()
     local snap = {}
     for _, rel in ipairs(enumeratePatchJsonRelPaths()) do
         snap[rel] = fingerprintDataFile(joinDataRootRel(rootNorm, rel))
@@ -172,6 +187,7 @@ local _dataJsonBaselineSnapshot = nil
 
 --- Call after a successful ApplyJSON / reload so "updated" is false until files change again.
 local function SyncDataJsonFilesBaseline()
+    _cachedRelPaths = nil   -- re-enumerate on next snapshot so new/removed files are picked up
     _dataJsonBaselineSnapshot = captureDataJsonSnapshot()
 end
 
@@ -447,7 +463,7 @@ end
 --- getPatchOptions(tableName, tableIndex) -> fNameFields, AddRows
 local function ApplyAllDiscoveredPatches(getPatchOptions)
     getPatchOptions = getPatchOptions or function() return nil, nil end
-    local rootNorm = normalizeDirForListing(GetDataDirectoryPath())
+    local rootNorm = getDataDirNorm()
     local relPaths = enumeratePatchJsonRelPaths()
     if #relPaths == 0 then
         return true
