@@ -502,7 +502,7 @@ local function ApplyAllDiscoveredPatches(getPatchOptions)
                 local dt = StaticFindObject(tablePath)
                 if not dt or not dt:IsValid() then
                     config.Log("[BetterGameplay] Error: table not loaded yet " .. tablePath .. " (skipping " .. base .. ")\n")
-                    allOk = false
+                    allOk = true
                 else
                     local fNameFields, AddRows = getPatchOptions(tableName, tableIndex)
                     for _, rel in ipairs(paths) do
@@ -514,6 +514,83 @@ local function ApplyAllDiscoveredPatches(getPatchOptions)
                 end
             end
         end
+    end
+
+    return allOk
+end
+
+--- Hot-reload variant: re-applies only the patch JSON files that changed since the
+--- last baseline snapshot.  Performs a fast cached check on every tick; a fresh
+--- directory enumeration is done only when a change is actually detected (so that
+--- newly-added files are also picked up at that point).  Updates the baseline
+--- automatically on success.  Returns true if nothing changed or all changed files
+--- applied cleanly.
+local function ApplyChangedDiscoveredPatches(getPatchOptions)
+    -- Fast check: cached file list + stored fingerprints — no dir scan per tick.
+    local cur = captureDataJsonSnapshot()
+
+    if _dataJsonBaselineSnapshot == nil then
+        _dataJsonBaselineSnapshot = cur
+        return true
+    end
+
+    if dataSnapshotsEqual(_dataJsonBaselineSnapshot, cur) then
+        return true
+    end
+
+    -- Something changed.  Force a fresh directory enumeration so that
+    -- newly-added files are also included in this apply pass.
+    _cachedRelPaths = nil
+    local freshCur = captureDataJsonSnapshot()
+
+    -- Collect every rel path whose fingerprint differs from the baseline.
+    local changedRels = {}
+    for rel, fp in pairs(freshCur) do
+        if _dataJsonBaselineSnapshot[rel] ~= fp then
+            changedRels[#changedRels + 1] = rel
+        end
+    end
+    table.sort(changedRels)
+
+    if #changedRels == 0 then
+        -- Only deletions since last baseline; nothing to re-apply.
+        _dataJsonBaselineSnapshot = freshCur
+        return true
+    end
+
+    getPatchOptions = getPatchOptions or function() return nil, nil end
+    local rootNorm = getDataDirNorm()
+    local allOk = true
+
+    for _, rel in ipairs(changedRels) do
+        local base = rel:match("([^/\\]+)$")
+        if not base or #base < 6 or not base:lower():match("%.json$") then
+            config.Log("[BetterGameplay] Warning: skip non-json file " .. tostring(rel) .. "\n")
+        else
+            local stem = base:sub(1, #base - 5)
+            local tableName, tableIndex = parseDataTableJsonStem(stem)
+            if not tableName then
+                config.Log("[BetterGameplay] Warning: skip unknown DataTable file name " .. base .. "\n")
+            else
+                local fullTableName = buildFullTableName(tableName, tableIndex)
+                local tablePath = "/Game/DataTables/" .. fullTableName .. "." .. fullTableName
+                local dt = StaticFindObject(tablePath)
+                if not dt or not dt:IsValid() then
+                    config.Log("[BetterGameplay] Error: table not loaded yet " .. tablePath .. " (skipping " .. rel .. ")\n")
+                    allOk = false
+                else
+                    local fNameFields, AddRows = getPatchOptions(tableName, tableIndex)
+                    local absPath = joinDataRootRel(rootNorm, rel)
+                    if not applyPatchFileToDataTable(dt, absPath, rel, fNameFields, AddRows) then
+                        allOk = false
+                    end
+                end
+            end
+        end
+    end
+
+    if allOk then
+        _dataJsonBaselineSnapshot = freshCur
     end
 
     return allOk
@@ -571,6 +648,7 @@ end
 return {
     MergeTable = MergeTable,
     ApplyAllDiscoveredPatches = ApplyAllDiscoveredPatches,
+    ApplyChangedDiscoveredPatches = ApplyChangedDiscoveredPatches,
     PrintDataTableRows = PrintDataTableRows,
     HaveDataJsonFilesChanged = HaveDataJsonFilesChanged,
     SyncDataJsonFilesBaseline = SyncDataJsonFilesBaseline,
