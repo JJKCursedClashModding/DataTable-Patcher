@@ -297,9 +297,12 @@ FormatValueForPrint = function(v, depth)
 end
 
 --- Copy values from decoded JSON into a live DataTable row (UScriptStruct as Lua table).
---- FNameFields: nil | { "FieldA", ... } | { "*" } (all string leaves at current level use FName).
---- Also treats ID, keys starting with Id_, and keys ending with FileName as FName (when string / FName array).
---- forceFName: inside a TArray<FName> / under a * field — string leaves become FName.
+--- FNameFields: nil | { fieldName = true, ... } | { fieldName = "map", ... }
+---   true  -> scalar FName field
+---   "map" -> TArray<FName>: stored as { [FName(v)] = true } for O(1) lookup
+---   FNameFields["*"] = true -> all string leaves at this level use FName
+--- Also auto-detects ID, Id_* and *FileName keys regardless of FNameFields.
+--- forceFName: propagated into nested struct merges when useStar is active.
 local function isStructLike(x)
     return type(x) == "table" or type(x) == "userdata"
 end
@@ -315,22 +318,37 @@ end
 local function MergeTable(row, jsonRow, FNameFields, forceFName)
     if not row or type(jsonRow) ~= "table" then return end
 
-    local useStar = FNameFields and FNameFields[1] == "*"
+    local useStar = FNameFields and FNameFields["*"]
 
     for key, val in pairs(jsonRow) do
-        local wantFName = forceFName or useStar or TableContains(FNameFields, key) or jsonKeyUsesFName(key)
+        local fieldSpec  = FNameFields and FNameFields[key]   -- true | "map" | nil
+        local wantFName  = forceFName or useStar or (fieldSpec ~= nil) or jsonKeyUsesFName(key)
+        -- Use map storage only when the field is explicitly tagged "map" (not when forced by * or auto-detect).
+        local wantMap    = (fieldSpec == "map")
 
         if type(val) == "table" then
             local dest = row[key]
             if dest ~= nil and isStructLike(dest) then
                 MergeTable(dest, val, FNameFields, wantFName)
             elseif wantFName then
-                local arr = {}
-                for i = 1, #val do
-                    local x = val[i]
-                    arr[i] = (type(x) == "table") and x or FName(tostring(x))
+                if wantMap then
+                    -- Store TArray<FName> as { [FName(v)] = true } for O(1) membership tests.
+                    local m = {}
+                    for i = 1, #val do
+                        local x = val[i]
+                        if type(x) ~= "table" then
+                            m[FName(tostring(x))] = true
+                        end
+                    end
+                    row[key] = m
+                else
+                    local arr = {}
+                    for i = 1, #val do
+                        local x = val[i]
+                        arr[i] = (type(x) == "table") and x or FName(tostring(x))
+                    end
+                    row[key] = arr
                 end
-                row[key] = arr
             else
                 row[key] = val
             end

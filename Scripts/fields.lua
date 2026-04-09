@@ -1,108 +1,964 @@
--- ID, Id_*, and *FileName are handled in utils.MergeTable (jsonKeyUsesFName); list only other FName columns here.
-local NoExtraFNames = {}
+-- All FName fields for each struct.
+-- Scalar FName  = true
+-- TArray<FName> = "map"  (stored as { [FName(v)] = true } for O(1) lookup)
+-- Covers every field regardless of whether it starts with Id_, equals ID, or ends with FileName.
 local FNameFields = {
-	Attack = {
-		"CharacterAnimation",
-		"WeaponAnimation",
-	},
-	Damage = NoExtraFNames,
-	AttackSet = NoExtraFNames,
-	Action = {
-		"*",
-	},
-	Character = NoExtraFNames,
-	CharacterAnimation = {
-		"*"
-	},
-	CharacterSelect = NoExtraFNames,
-	CharacterImage = NoExtraFNames,
-	CharacterCustomVoice = {
-		"Category",
-		"IndexType",
-	},
-	CharacterSound = NoExtraFNames,
-	ChatText = NoExtraFNames,
-	CharacterUniqueImage = NoExtraFNames,
-	CharacterVariation = NoExtraFNames,
-	CommandList = NoExtraFNames,
-	Item = {
-		"VariableId"
-	},
-	ItemText = NoExtraFNames,
-	StampText = NoExtraFNames,
-	VoiceGroup = NoExtraFNames,
+    Action = {
+        ID                                   = true,
+        Id_ActionMove                        = true,
+        Id_ActionJump                        = true,
+        Id_ActionDash                        = true,
+        Id_ActionStep                        = true,
+        Id_ActionBreakFall                   = true,
+        Id_AttackSet_Normal_1                = true,
+        Id_AttackSet_Normal_Air_1            = true,
+        Id_AttackSet_Normal_1_Auto           = true,
+        Id_AttackSet_Normal_Air_1_Auto       = true,
+        Id_AttackSet_Normal_1_1_Solo         = true,
+        Id_AttackSet_Normal_Air_1_1_Solo     = true,
+        Id_AttackSet_Normal_1_1              = true,
+        Id_AttackSet_Normal_Air_1_1          = true,
+        Id_AttackSet_Normal_1_1_Solo_Auto    = true,
+        Id_AttackSet_Normal_Air_1_1_Solo_Auto = true,
+        Id_AttackSet_Normal_1_1_Auto         = true,
+        Id_AttackSet_Normal_Air_1_1_Auto     = true,
+        Id_AttackSet_Normal_2                = true,
+        Id_AttackSet_Normal_Air_2            = true,
+        Id_AttackSet_Normal_2_Auto           = true,
+        Id_AttackSet_Normal_Air_2_Auto       = true,
+        Id_AttackSet_Normal_2_1              = true,
+        Id_AttackSet_Normal_Air_2_1          = true,
+        Id_AttackSet_Normal_2_1_Auto         = true,
+        Id_AttackSet_Normal_Air_2_1_Auto     = true,
+        Id_AttackSet_Normal_3                = true,
+        Id_AttackSet_Normal_Air_3            = true,
+        Id_AttackSet_Normal_3_Auto           = true,
+        Id_AttackSet_Normal_Air_3_Auto       = true,
+        Id_AttackSet_Normal_3_1              = true,
+        Id_AttackSet_Normal_Air_3_1          = true,
+        Id_AttackSet_Normal_3_1_Auto         = true,
+        Id_AttackSet_Normal_Air_3_1_Auto     = true,
+        Id_AttackSet_CursedEnergy_1          = "map",
+        Id_AttackSet_CursedEnergy_Air_1      = "map",
+        Id_AttackSet_CursedEnergy_1_Auto     = "map",
+        Id_AttackSet_CursedEnergy_Air_1_Auto = "map",
+        Id_AttackSet_CursedEnergy_2          = "map",
+        Id_AttackSet_CursedEnergy_Air_2      = "map",
+        Id_AttackSet_CursedEnergy_2_Auto     = "map",
+        Id_AttackSet_CursedEnergy_Air_2_Auto = "map",
+        Id_AttackSet_SuperCursedEnergy       = true,
+        Id_AttackSet_SuperCursedEnergy_Air   = true,
+        Id_ExtraAttack_1                     = true,
+        Id_ExtraAttack_2                     = true,
+    },
+    ActionBreakFall = {
+        ID = true,
+    },
+    ActionDash = {
+        ID = true,
+    },
+    ActionHoming = {
+        ID                         = true,
+        CharacterAnimation         = true,
+        CharacterAnimation_Failure = true,
+        WeaponAnimation            = true,
+    },
+    ActionJump = {
+        ID = true,
+    },
+    ActionMove = {
+        ID = true,
+    },
+    ActionStep = {
+        ID = true,
+    },
+    ArcadeCalculation = {
+        ID = true,
+    },
+    ArcadeMission = {
+        ID             = true,
+        Id_Map         = true,
+        Id_MissionWave = "map",
+    },
+    ArcadeMissionSet = {
+        ID                       = true,
+        Id_ArcadeMission_Easy    = "map",
+        Id_ArcadeMission_Normal  = "map",
+        Id_ArcadeMission_Hard    = "map",
+        Id_Text_Title            = true,
+    },
+    Attack = {
+        ID                          = true,
+        Id_ActionHoming             = true,
+        Id_CancelAttackActionHoming = true,
+        CharacterAnimation          = true,
+        WeaponAnimation             = true,
+        Id_ParallelAttack           = true,
+    },
+    AttackSet = {
+        ID        = true,
+        Id_Attack = "map",
+    },
+    Banner = {
+        ID                   = true,
+        Id_BannerMessage     = true,
+        BannerTextureName    = true,
+        SmallBannerTextureName = true,
+    },
+    BattleTalk = {
+        ID                     = true,
+        Id_Character           = true,
+        Id_CharacterVariation  = true,
+        BattleTalkImageFileName = true,
+        TextId                 = true,
+        Id_Voice               = true,
+    },
+    BattleTalkSet = {
+        ID             = true,
+        CueSheetName   = "map",
+        Id_BattleTalk  = "map",
+    },
+    Bgm = {
+        ID           = true,
+        Id_SoundText = true,
+    },
+    BindingVows = {
+        ID                   = true,
+        Id_BindingVowsEffect = "map",
+    },
+    BindingVowsEffect = {
+        ID            = true,
+        Id_BattleText = true,
+    },
+    BindingVowsLottery = {
+        ID              = true,
+        Id_BindingVows  = "map",
+    },
+    BuffDebuff = {
+        ID = true,
+    },
+    Camera = {
+        ID = true,
+    },
+    CameraShake = {
+        ID = true,
+    },
+    Character = {
+        ID                        = true,
+        Id_GlossaryText_Name      = true,
+        Id_GlossaryText_StoryName = true,
+        Id_Character_Transformation = true,
+        Id_CharacterAnimationSet  = true,
+        Id_CharacterVariation     = "map",
+        Id_CharacterTrap          = "map",
+        Id_CharacterEffect        = true,
+        Id_CharacterShikigami     = "map",
+        Id_CharacterDecal         = true,
+        Id_CharacterUnique        = "map",
+        Id_Action                 = true,
+        Id_CommandList            = true,
+        Id_CharacterBaseParameter = true,
+        Id_CharacterCursedEnergy  = true,
+        Id_CharacterSelect        = true,
+        Id_CharacterCamera        = true,
+        Id_CharacterUI            = true,
+        Id_CharacterSpecialAttack = true,
+        Id_CharacterOperation     = true,
+        Id_CharacterChat          = true,
+        Id_SituationOverview      = true,
+        Id_CharacterCapture       = true,
+        Id_CharacterArcade        = true,
+        Id_Item                   = true,
+    },
+    CharacterAnimation = {
+        ID       = true,
+        Key      = "map",
+        Filename = "map",
+    },
+    CharacterAnimationSet = {
+        ID                   = true,
+        Id_CharacterAnimation = "map",
+    },
+    CharacterArcade = {
+        ID                  = true,
+        Id_MissionCharacter = true,
+        Id_ArcadeMissionSet = "map",
+    },
+    CharacterBaseParameter = {
+        ID = true,
+    },
+    CharacterCamera = {
+        ID = true,
+    },
+    CharacterCapture = {
+        ID                              = true,
+        Id_CharacterAnimation           = true,
+        CharacterIdleAnimationKey       = true,
+        CharacterEnterAnimationKey      = true,
+        Id_ShikigamiCharacter           = true,
+        Id_ShikigamiCharacterAnimation  = true,
+        ShikigamiCharacterIdleAnimationKey  = true,
+        ShikigamiCharacterEnterAnimationKey = true,
+        Id_AnimationWeapon              = "map",
+        WeaponIdleAnimationName         = "map",
+        WeaponEnterAnimationName        = "map",
+    },
+    CharacterCaptureSet = {
+        ID                  = true,
+        Id_CharacterCapture = "map",
+    },
+    CharacterChat = {
+        ID           = true,
+        Id_ChatText  = "map",
+        Id_Voice     = "map",
+    },
+    CharacterCursedEnergy = {
+        ID = true,
+    },
+    CharacterCustomVoice = {
+        ID             = true,
+        Id_Character   = true,
+        Id_Voice_Sample = "map",
+    },
+    CharacterDecal = {
+        ID          = true,
+        FileName_BP = "map",
+    },
+    CharacterEffect = {
+        ID                             = true,
+        Id_Effect_CursedEnergy_LevelUp = true,
+        Id_Effect_CursedEnergy_Aura_2  = true,
+        Id_Effect_CursedEnergy_Aura_3  = true,
+        Id_Effect_Tension_LevelUp      = true,
+        Id_Effect_Tension_Aura_2       = true,
+        Id_Effect_Tension_Aura_3       = true,
+        FileName_BP                    = "map",
+    },
+    CharacterImage = {
+        ID                                    = true,
+        CharacterSelectIconFileName           = true,
+        CharacterSelectVerticalIconFileName   = true,
+        CutInImageFileName                    = true,
+        CornerCutInImageChanceFileName        = true,
+        CornerCutInImagePinchFileName         = true,
+        BattleTalkImageFileName               = true,
+        BattleCharacterIconNormalFileName     = true,
+        BattleCharacterIconAttackFileName     = true,
+        BattleCharacterIconDamageFileName     = true,
+        BattleCharacterIconPinchFileName      = true,
+        BattleCharacterIconCursedEnergyMaxFileName = true,
+        RankingFilterIconFileName             = true,
+        OutGameImageFileName                  = true,
+        OutGameBackgroundImageFileName        = true,
+        OutGameFaceIconFileName               = true,
+        CommandListIconFileName               = true,
+    },
+    CharacterMaterial = {
+        ID             = true,
+        MaterialName_P1 = "map",
+        MaterialName_P2 = "map",
+        MaterialName_P3 = "map",
+        MaterialName_P4 = "map",
+        MaterialName_P5 = "map",
+        MaterialName_P6 = "map",
+        MaterialName_P7 = "map",
+        MaterialName_P8 = "map",
+    },
+    CharacterMouthAnim = {
+        ID       = true,
+        Id_Voice = true,
+    },
+    CharacterMouthPattern = {
+        ID = true,
+    },
+    CharacterOperation = {
+        ID                         = true,
+        Id_Voice_Normal            = true,
+        Id_Voice_Receive_Normal    = true,
+        Id_Voice_Onslaught         = true,
+        Id_Voice_Receive_Onslaught = true,
+        Id_Voice_Cooperation       = true,
+        Id_Voice_Receive_Cooperation = true,
+        Id_Voice_Carefully         = true,
+        Id_Voice_Receive_Carefully = true,
+    },
+    CharacterSelect = {
+        ID = true,
+    },
+    CharacterShikigami = {
+        ID           = true,
+        Id_Shikigami = "map",
+    },
+    CharacterSound = {
+        ID                        = true,
+        CueSheetName              = "map",
+        Id_CharacterVoiceGroupSet = "map",
+        Id_VoiceGroup             = "map",
+    },
+    CharacterSpecialAttack = {
+        ID                        = true,
+        Id_GlossaryText_Name      = true,
+        Id_Damage_SpecialTagCombo = true,
+        Id_Damage_SoloSpecialAttack = true,
+        Id_DomainExpansion        = true,
+    },
+    CharacterTrap = {
+        ID          = true,
+        FileName_BP = "map",
+    },
+    CharacterUI = {
+        ID = true,
+    },
+    CharacterUnique = {
+        ID = true,
+    },
+    CharacterUniqueImage = {
+        ID            = true,
+        ImageFileName = "map",
+    },
+    CharacterVariation = {
+        ID                    = true,
+        FileName_BP           = true,
+        Id_CharacterMaterial  = true,
+        Id_CharacterWeapon    = true,
+        Id_CharacterSound     = true,
+        Id_CharacterImage     = true,
+        Id_CharacterUniqueImage = true,
+        Id_Item               = true,
+        ImageFileName         = true,
+        ThumbnailImageFileName = true,
+        FreeBattleImageFileName = true,
+    },
+    CharacterVoiceGroup = {
+        ID            = true,
+        Id_VoiceGroup = "map",
+    },
+    CharacterVoiceGroupSet = {
+        ID                                          = true,
+        Id_CharacterVoiceGroup_DefaultAction        = true,
+        Id_CharacterVoiceGroup_NormalAttack1        = true,
+        Id_CharacterVoiceGroup_NormalAttack1_1      = true,
+        Id_CharacterVoiceGroup_NormalAttack2        = true,
+        Id_CharacterVoiceGroup_NormalAttack2_1      = true,
+        Id_CharacterVoiceGroup_NormalAttack3        = true,
+        Id_CharacterVoiceGroup_NormalAttack3_1      = true,
+        Id_CharacterVoiceGroup_CursedEnergyAttack1_1 = true,
+        Id_CharacterVoiceGroup_CursedEnergyAttack1_2 = true,
+        Id_CharacterVoiceGroup_CursedEnergyAttack1_3 = true,
+        Id_CharacterVoiceGroup_CursedEnergyAttack2_1 = true,
+        Id_CharacterVoiceGroup_CursedEnergyAttack2_2 = true,
+        Id_CharacterVoiceGroup_CursedEnergyAttack2_3 = true,
+        Id_CharacterVoiceGroup_SuperCursedEnergyAttack = true,
+        Id_CharacterVoiceGroup_ExtraAttack1         = true,
+        Id_CharacterVoiceGroup_ExtraAttack2         = true,
+        Id_CharacterVoiceGroup_Attack               = true,
+        Id_CharacterVoiceGroup_SituationAttack      = true,
+        Id_CharacterVoiceGroup_System               = true,
+        Id_CharacterVoiceGroup_Damage1              = true,
+        Id_CharacterVoiceGroup_Down                 = true,
+        Id_CharacterVoiceGroup_Guard                = true,
+        Id_CharacterVoiceGroup_SpecialDamage        = true,
+        Id_CharacterVoiceGroup_Unique               = true,
+    },
+    CharacterWeapon = {
+        ID         = true,
+        Id_Weapon  = "map",
+        SocketName = "map",
+    },
+    Chat = {
+        ID = true,
+    },
+    CollisionModify = {
+        ID = true,
+    },
+    CommandList = {
+        ID                                              = true,
+        Id_CommandListText_CharacterDescription         = true,
+        Id_CommandListText_PassiveName                  = "map",
+        Id_CommandListText_PassiveDescription           = "map",
+        Id_CommandListText_NormalAttack_1_Name          = true,
+        Id_CommandListText_NormalAttack_1_Description   = true,
+        Id_CommandListText_NormalAttack_1_1_Name        = true,
+        Id_CommandListText_NormalAttack_1_1_Description = true,
+        Id_CommandListText_NormalAttack_2_Name          = true,
+        Id_CommandListText_NormalAttack_2_Description   = true,
+        Id_CommandListText_NormalAttack_2_1_Name        = true,
+        Id_CommandListText_NormalAttack_2_1_Description = true,
+        Id_CommandListText_NormalAttack_3_Name          = true,
+        Id_CommandListText_NormalAttack_3_Description   = true,
+        Id_CommandListText_NormalAttack_3_1_Name        = true,
+        Id_CommandListText_NormalAttack_3_1_Description = true,
+        Id_CommandListText_CursedEnergyAttack_1_Name        = true,
+        Id_CommandListText_CursedEnergyAttack_1_Description = true,
+        Id_CommandListText_CursedEnergyAttack_2_Name        = true,
+        Id_CommandListText_CursedEnergyAttack_2_Description = true,
+        Id_CommandListText_TagComboAttack_Name               = true,
+        Id_CommandListText_SuperCursedEnergyAttack_Name        = true,
+        Id_CommandListText_SuperCursedEnergyAttack_Description = true,
+        Id_CommandListText_ExtraAttack_1_Name          = true,
+        Id_CommandListText_ExtraAttack_1_Description   = true,
+        Id_CommandListText_ExtraAttack_2_Name          = true,
+        Id_CommandListText_ExtraAttack_2_Description   = true,
+    },
+    Credit = {
+        ID = true,
+    },
+    Damage = {
+        ID                        = true,
+        Id_Effect_Hit             = true,
+        Id_Effect_Destructible_Hit = true,
+        Id_SoundEffect            = true,
+        Id_GroundBoundDecal       = true,
+        Id_ForceFeedback_Attacker = true,
+        Id_ForceFeedback_Receiver = true,
+        Id_CollisionModify        = true,
+        Id_CameraShake_Attacker   = "map",
+        Id_CameraShake_Receiver   = "map",
+        Id_BuffDebuff_Add         = "map",
+        Id_BuffDebuff_Remove      = "map",
+    },
+    Decal = {
+        ID       = true,
+        Filename = true,
+    },
+    DlcStoryDemoVoice = {
+        ID       = true,
+        Id_Voice = true,
+    },
+    DomainExpansion = {
+        ID                         = true,
+        Id_Map                     = true,
+        Id_BuffDebuff_User         = true,
+        Id_BuffDebuff_Enemy        = true,
+        Id_DomainExpansionRate     = true,
+        Id_DomainExpansionRate_Ally  = true,
+        Id_DomainExpansionRate_Enemy = true,
+    },
+    DomainExpansionRate = {
+        ID = true,
+    },
+    Effect = {
+        ID                    = true,
+        FileName_BP           = true,
+        Id_EffectMove         = true,
+        Id_Damage             = true,
+        Id_SoundEffect_Loop   = true,
+        Id_SoundEffect_Ground = true,
+        Id_EffectColorCorrect = true,
+        Id_Effect_Disappear   = "map",
+        Id_Effect_Ground      = "map",
+        Id_SoundEffect        = "map",
+        Id_SoundEffect_Disappear = "map",
+        Id_Decal              = "map",
+        Id_Trap_Background    = "map",
+    },
+    EffectColorCorrect = {
+        ID                       = true,
+        NiagaraParameterName     = true,
+        PostProcessMaterial_Name = true,
+        Id_RemoveEffectColorCorrect = "map",
+    },
+    EffectMove = {
+        ID                   = true,
+        Id_Effect_AlongGround = true,
+    },
+    EquipmentItem = {
+        ID                    = true,
+        Id_EquipmentItemEffect = "map",
+    },
+    EquipmentItemEffect = {
+        ID            = true,
+        Id_BuffDebuff = true,
+        Id_BattleText = true,
+    },
+    ForceFeedback = {
+        ID = true,
+    },
+    Global = {
+        ID = true,
+    },
+    GlobalCorrect = {
+        ID = true,
+    },
+    GlobalThreshold = {
+        ID = true,
+    },
+    Item = {
+        ID          = true,
+        Id_ItemText = true,
+        VariableId  = true,
+    },
+    ItemSet = {
+        ID          = true,
+        Id_ItemText = true,
+        Id_Item     = "map",
+    },
+    MainMenuTheme = {
+        ID                     = true,
+        Id_Text                = true,
+        Id_Bgm                 = true,
+        ThumbnailTextureName   = true,
+        SmallThumbnailTextureName = true,
+    },
+    Map = {
+        ID                    = true,
+        Id_MapText            = true,
+        Id_MapEffect          = true,
+        Id_MapDecal           = true,
+        MapSelectIconFileName = true,
+        MiniMapFileName       = true,
+        Id_SoundEffect        = true,
+        Filename              = "map",
+        Id_MissionLayout      = "map",
+    },
+    MapDecal = {
+        ID       = true,
+        Filename = "map",
+    },
+    MapEffect = {
+        ID       = true,
+        Filename = "map",
+    },
+    MapGround = {
+        ID                       = true,
+        Id_Effect_DashBegin      = true,
+        Id_SoundEffect_DashBegin = true,
+        Id_SoundEffect_DashEnd   = true,
+        Id_Effect_JumpBegin      = true,
+        Id_SoundEffect_JumpBegin = true,
+        Id_Effect_Landing        = true,
+        Id_SoundEffect_Landing   = true,
+        Id_Effect_Down           = true,
+        Id_SoundEffect_Down      = true,
+        Id_Effect_Bound          = true,
+        Id_SoundEffect_Bound     = true,
+        Id_Effect_Footstep       = "map",
+        Id_SoundEffect_Footstep  = "map",
+        Id_Effect_Ground         = "map",
+        Id_SoundEffect_Ground    = "map",
+    },
+    MaterialOutline = {
+        ID = true,
+    },
+    MaterialRim = {
+        ID = true,
+    },
+    MissionCharacter = {
+        ID                        = true,
+        Id_Character              = true,
+        Id_CharacterBaseParameter = true,
+        Id_CharacterCursedEnergy  = true,
+        Id_CharacterSpecialAttack = true,
+        Id_CharacterAnimationSet  = true,
+        Id_CharacterSound         = true,
+        Id_Action                 = true,
+        Id_ActionDash             = true,
+        Id_ActionStep             = true,
+    },
+    MissionLayout = {
+        ID = true,
+    },
+    MissionOrder = {
+        ID                       = true,
+        Id_BattleText_OrderName  = true,
+        Id_BattleText_OrderDetail = true,
+    },
+    MissionTask = {
+        ID                       = true,
+        Id_BattleText_TaskDetail = "map",
+    },
+    MissionTaskLottery = {
+        ID             = true,
+        Id_MissionTask = "map",
+    },
+    MissionWave = {
+        ID                       = true,
+        Id_MissionOrder          = true,
+        Id_MissionTaskLottery    = true,
+        Id_Bgm                   = true,
+        Id_MissionCharacter_Enemy = "map",
+    },
+    ParallelAttack = {
+        ID                       = true,
+        CharacterAnimation       = true,
+        CharacterAnimation_Lower = true,
+    },
+    PlayVoice = {
+        ID       = true,
+        Id_Voice = "map",
+    },
+    PlayerCardEmblem = {
+        ID           = true,
+        Id_Character = true,
+    },
+    PlayerCardNickname = {
+        ID          = true,
+        Id_Item     = true,
+        Id_ItemText = true,
+    },
+    PlayerCardPlate = {
+        ID                     = true,
+        ImageFileName          = true,
+        ThumbnailImageFileName = true,
+    },
+    PlayerCardTitle = {
+        ID          = true,
+        Id_Item     = true,
+        Id_ItemText = true,
+    },
+    ProgressReward = {
+        ID                        = true,
+        Id_ItemSet                = true,
+        UnlockConditionsValueStr  = "map",
+    },
+    PvEAllyParameter = {
+        ID                = true,
+        Id_GlobalThreshold = true,
+    },
+    PvECalculation = {
+        ID = true,
+    },
+    PvEExtraMissionLottery = {
+        ID                = true,
+        Id_GlobalThreshold = true,
+    },
+    PvEGrowth = {
+        ID = true,
+    },
+    PvEMission = {
+        ID                            = true,
+        Id_Map                        = true,
+        Id_PvECalculation_RiskValue   = true,
+        Id_PvECalculation_Money       = true,
+        Id_PvECalculation_Experience  = true,
+        Id_PvEMissionWaveLottery      = "map",
+        Id_BindingVowsLottery         = "map",
+    },
+    PvEMissionLottery = {
+        ID                = true,
+        Id_GlobalThreshold = true,
+        Id_PvEMission     = "map",
+    },
+    PvEMissionWaveLottery = {
+        ID             = true,
+        Id_MissionWave = "map",
+    },
+    RankingRecord = {
+        ID = true,
+    },
+    RankPoint = {
+        ID                = true,
+        Id_GlobalThreshold = true,
+    },
+    RankPointCalculation = {
+        ID = true,
+    },
+    RankSystemReward = {
+        ID         = true,
+        Id_ItemSet = true,
+    },
+    ResultScore = {
+        ID = true,
+    },
+    Script = {
+        ID             = true,
+        ScriptFileName = true,
+        Id_Bgm         = true,
+        Id_Map         = true,
+    },
+    ScriptCharacter = {
+        ID                       = true,
+        Id_ScriptCharacterClothes = "map",
+    },
+    ScriptCharacterClothes = {
+        ID              = true,
+        ClothesFileName = true,
+        FacialFileName  = "map",
+    },
+    SequencerLight = {
+        ID                   = true,
+        Id_Map               = true,
+        LevelSequenceFileName = true,
+    },
+    Shikigami = {
+        ID                                = true,
+        FileName_BP                       = true,
+        Id_ShikigamiMaterial              = true,
+        Id_ActionMove                     = true,
+        Id_ActionJump                     = true,
+        Id_ActionDash                     = true,
+        Id_CharacterEffect                = true,
+        Id_CharacterSound                 = true,
+        Id_ShikigamiVoiceGroup_DefaultAction = true,
+        Id_ShikigamiVoiceGroup_Attack     = true,
+        Id_ShikigamiVoiceGroup_Damage     = true,
+        Id_ShikigamiVoiceGroup_Down       = true,
+        Id_ShikigamiVoiceGroup_Unique     = true,
+        Id_ShikigamiAnimation             = "map",
+        Id_ShikigamiUnique                = "map",
+    },
+    ShikigamiAnimation = {
+        ID       = true,
+        Key      = "map",
+        Filename = "map",
+    },
+    ShikigamiMaterial = {
+        ID              = true,
+        MaterialName_P1 = "map",
+        MaterialName_P2 = "map",
+        MaterialName_P3 = "map",
+        MaterialName_P4 = "map",
+        MaterialName_P5 = "map",
+    },
+    ShikigamiUnique = {
+        ID = true,
+    },
+    ShikigamiVoiceGroup = {
+        ID            = true,
+        Id_VoiceGroup = "map",
+    },
+    ShopLineup = {
+        ID                       = true,
+        Id_ItemSet               = true,
+        UnlockConditionsValueStr = "map",
+    },
+    ShopLotteryLineup = {
+        ID         = true,
+        Id_ItemSet = true,
+    },
+    ShortStory = {
+        ID                    = true,
+        Id_StoryText_Title    = true,
+        Id_Script             = true,
+        Id_ShortStory         = true,
+        Id_ShortStoryCharacter = true,
+    },
+    ShortStoryCharacter = {
+        ID           = true,
+        Id_Character = "map",
+    },
+    ShortStoryVoice = {
+        ID       = true,
+        Id_Voice = true,
+    },
+    SituationOverview = {
+        ID                      = true,
+        Id_SituationOverviewPose = "map",
+    },
+    SituationOverviewPose = {
+        ID                                  = true,
+        Id_CustomizeLabelText               = true,
+        ImageFileName                       = true,
+        ThumbnailImageFileName              = true,
+        Id_CharacterAnimation_Ally          = true,
+        Id_ShikigamiCharacterAnimation_Ally = true,
+        Id_CharacterAnimation_Enemy         = true,
+        Id_ShikigamiCharacterAnimation_Enemy = true,
+        Id_AnimationWeapon_Ally             = "map",
+        WeaponSocketName_Ally               = "map",
+        WeaponAnimationName_Ally            = "map",
+        Id_AnimationWeapon_Enemy            = "map",
+        WeaponSocketName_Enemy              = "map",
+        WeaponAnimationName_Enemy           = "map",
+    },
+    SoundEffect = {
+        ID = true,
+    },
+    Stamp = {
+        ID           = true,
+        Filename     = true,
+        Id_StampText = true,
+        Id_Voice     = true,
+    },
+    StoryChapter = {
+        ID                                  = true,
+        Id_StoryChapterTitle                = true,
+        ThumbnailFileName                   = true,
+        SmallThumbnailFileName              = true,
+        BackgroundMovieFileName             = true,
+        Id_Bgm                              = true,
+        Id_PlayVoice_OnOpenMissionSelect    = true,
+        Id_PlayVoice_OnSelectMission        = true,
+        Id_PlayVoice_StartDialog            = true,
+        Id_StoryDemo                        = "map",
+    },
+    StoryCharaGraphPair = {
+        ID                      = true,
+        Id_Character            = "map",
+        Id_StoryCharaRelateLevel = "map",
+    },
+    StoryCharaRelateChange = {
+        ID               = true,
+        Id_Character_1   = true,
+        Id_Character_2   = true,
+    },
+    StoryCharaRelateLevel = {
+        ID = true,
+    },
+    StoryCharaRelateReward = {
+        ID             = true,
+        Id_Character_1 = true,
+        Id_Character_2 = true,
+        Id_ItemSet     = "map",
+    },
+    StoryDemo = {
+        ID                       = true,
+        Id_StoryMissionTitle     = true,
+        Id_StoryMissionDetail    = true,
+        ThumbnailFileName        = true,
+        SmallThumbnailFileName   = true,
+        Id_Script_PreBattle      = true,
+        Id_Script_PostBattle     = true,
+        Id_StoryMission          = true,
+        Id_StoryRoomCondition    = true,
+        Id_StoryCharaRelateChange = "map",
+        Id_StoryDemo             = "map",
+        Id_Character_Release     = "map",
+        Id_Character_Pair_Release_1 = "map",
+        Id_Character_Pair_Release_2 = "map",
+        Id_ItemSet               = "map",
+    },
+    StoryDemoVoice = {
+        ID       = true,
+        Id_Voice = true,
+    },
+    StoryMission = {
+        ID                 = true,
+        Id_Map             = true,
+        Id_StoryMissionWave = "map",
+    },
+    StoryMissionWave = {
+        ID                     = true,
+        Id_MissionWave         = true,
+        Id_MissionCharacter_Ally = "map",
+        Id_BattleTalkSet       = "map",
+    },
+    StoryRoomCondition = {
+        ID                    = true,
+        Id_StoryRoomPlacement = "map",
+    },
+    StoryRoomPlacement = {
+        ID               = true,
+        Id_Map           = true,
+        LevelDesignName  = true,
+        CameraName       = true,
+        Id_Character     = "map",
+        CharacterAnimation = "map",
+        PlacementName    = "map",
+    },
+    StoryVoiceOverride = {
+        ID           = true,
+        Id_StoryDemo = true,
+        Id_Character = true,
+        Id_Voice     = true,
+    },
+    SystemText = {
+        ID = true,
+    },
+    Trap = {
+        ID          = true,
+        FileName_BP = true,
+    },
+    TutorialWidget = {
+        ID                   = true,
+        Id_TutorialLabel     = true,
+        Id_TutorialMessage   = true,
+        TutorialTextureName  = "map",
+    },
+    UniqueVoicePair = {
+        ID           = true,
+        Id_Character = "map",
+        Id_Voice     = "map",
+    },
+    Voice = {
+        ID = true,
+    },
+    VoiceGroup = {
+        ID       = true,
+        Id_Voice = "map",
+    },
+    VoiceVolume = {
+        ID = true,
+    },
+    Weapon = {
+        ID          = true,
+        FileName_BP = true,
+    },
+    -- Text/localisation tables (only ID is FName; text body is FString)
+    BattleSubTitleText = { ID = true },
+    BattleText         = { ID = true },
+    ChatText           = { ID = true },
+    CommandListText    = { ID = true },
+    DlcStoryDemoText   = { ID = true },
+    GlossaryText       = { ID = true },
+    ItemText           = { ID = true },
+    ShortStoryDemoText = { ID = true },
+    SoundText          = { ID = true },
+    StampText          = { ID = true },
+    StoryDemoText      = { ID = true },
+    StoryText          = { ID = true },
+    TutorialText       = { ID = true },
 }
 
 local TableInjectionConfig = {
 	{ 
 		name = "Attack", 
 		index = 1, 
-		fNameFields = FNameFields.Attack, 
 		AddRows = true 
 	},
 	{ 
 		name = "Attack", 
 		index = 2,
-		fNameFields = FNameFields.Attack,
 		AddRows = true 
 	},
 	{ 
         name = "Attack", 
         index = 3,
-		fNameFields = FNameFields.Attack,
 		AddRows = true 
 	},
 	{ 
         name = "Attack", 
         index = 4,
-		fNameFields = FNameFields.Attack,
 		AddRows = true 
 	},
 	{ 
         name = "Attack", 
         index = 5,
-		fNameFields = FNameFields.Attack,
 		AddRows = true 
 	},
 	{ 
 		name = "Damage", 
 		index = 1, 
-		fNameFields = FNameFields.Damage,
 		AddRows = true
 	},
 	{ 
         name = "Damage", 
         index = 2,
-		fNameFields = FNameFields.Damage,
 		AddRows = true
 	},
 	{ 
         name = "Damage", 
         index = 3,
-		fNameFields = FNameFields.Damage,
 		AddRows = true
 	},
 	{ 
         name = "Damage", 
         index = 4,
-		fNameFields = FNameFields.Damage,
 		AddRows = true
 	},
 	{ 
         name = "Damage", 
         index = 5,
-		fNameFields = FNameFields.Damage,
 		AddRows = true
 	},
 	{ 
         name = "AttackSet", 
-        index = nil, fNameFields = FNameFields.AttackSet, 
+        index = nil,
         AddRows = true 
     },
 	{ 
         name = "Action", 
-        index = nil, 
-        fNameFields = FNameFields.Action 
+        index = nil,
     },
 	{ name = "ActionBreakFall", index = nil },
 	{ name = "ActionDash", index = 1, AddRows = true },
@@ -126,13 +982,11 @@ local TableInjectionConfig = {
 	{ 
 		name = "Character", 
 		index = nil, 
-		fNameFields = FNameFields.Character, 
 		AddRows = true 
 	},
 	{
 		name = "CharacterAnimation",
 		index = nil,
-		fNameFields = FNameFields.CharacterAnimation,
 		AddRows = true
 	},
 	{ name = "CharacterBaseParameter", index = nil, AddRows = true },
@@ -140,31 +994,26 @@ local TableInjectionConfig = {
 	{ 
 		name = "CharacterSelect", 
 		index = nil, 
-		fNameFields = FNameFields.CharacterSelect, 
 		AddRows = true 
 	},
 	{
 		name = "CharacterCustomVoice",
 		index = nil,
-		fNameFields = FNameFields.CharacterCustomVoice,
 		AddRows = true
 	},
 	{ 
 		name = "CharacterImage", 
 		index = nil, 
-		fNameFields = FNameFields.CharacterImage, 
 		AddRows = true 
 	},
 	{
 		name = "CharacterUniqueImage",
 		index = nil,
-		fNameFields = FNameFields.CharacterUniqueImage,
 		AddRows = true
 	},
 	{
 		name = "CharacterVariation",
 		index = nil,
-		fNameFields = FNameFields.CharacterVariation,
 		AddRows = true
 	},
 	{ name = "Global", index = nil },
@@ -172,43 +1021,36 @@ local TableInjectionConfig = {
 	{
 		name = "CommandList",
 		index = nil,
-		fNameFields = FNameFields.CommandList,
 		AddRows = true
 	},
 	{
 		name = "CharacterSound",
 		index = nil,
-		fNameFields = FNameFields.CharacterSound,
 		AddRows = true
 	},
 	{ 
 		name = "ChatText", 
 		index = "_En", 
-		fNameFields = FNameFields.ChatText, 
 		AddRows = true 
 	},
 	{
 		name = "Item",
 		index = nil,
-		fNameFields = FNameFields.Item,
 		AddRows = true
 	},
 	{
 		name = "ItemText",
 		index = "_En",
-		fNameFields = FNameFields.ItemText,
 		AddRows = true
 	},
 	{
 		name = "StampText",
 		index = "_En",
-		fNameFields = FNameFields.StampText,
 		AddRows = true
 	},
 	{
 		name = "VoiceGroup",
 		index = nil,
-		fNameFields = FNameFields.VoiceGroup,
 		AddRows = true
 	},
 
@@ -486,17 +1328,23 @@ local TableInjectionConfig = {
 	{ name = "Weapon", index = nil, AddRows = true },
 }
 
---- Lookup FNameFields / AddRows for a logical table (must match TableInjectionConfig entries).
+--- Lookup FNameFields / AddRows for a logical table.
+--- fNameFields is auto-resolved from FNameFields[tableName] when not set on the entry.
 local function GetPatchOptions(tableName, tableIndex)
 	for _, entry in ipairs(TableInjectionConfig) do
 		if entry.name == tableName and entry.index == tableIndex then
-			return entry.fNameFields, entry.AddRows
+			local fields = entry.fNameFields
+			if fields == nil then
+				fields = FNameFields[tableName]
+			end
+			return fields, entry.AddRows
 		end
 	end
-	return nil, nil
+	return FNameFields[tableName], nil
 end
 
 return {
+	FNameFields          = FNameFields,
 	TableInjectionConfig = TableInjectionConfig,
-	GetPatchOptions = GetPatchOptions,
+	GetPatchOptions      = GetPatchOptions,
 }
