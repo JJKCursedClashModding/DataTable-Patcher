@@ -4,9 +4,21 @@ local config = require("config")
 
 utils.EnsureDataDirectoryExists()
 
+config.Log(string.format("[BetterGameplay] Mod root: %s\n", config.getModRoot()))
+
+local patchLoopDone = false
+
 local function InitializeDataTables()
-	config.Log("[BetterGameplay] Scanning Content/DataTables (subfolders) and applying patches \n")
-	return utils.ApplyAllDiscoveredPatches(fields.GetPatchOptions)
+	if patchLoopDone then
+		return true
+	end
+	config.Log("[BetterGameplay] Scanning patch folders and applying JSON...\n")
+	local ok = utils.ApplyAllDiscoveredPatches(fields.GetPatchOptions)
+	if ok then
+		utils.SyncDataJsonFilesBaseline()
+		patchLoopDone = true
+	end
+	return ok
 end
 
 LoopAsync(1000, function()

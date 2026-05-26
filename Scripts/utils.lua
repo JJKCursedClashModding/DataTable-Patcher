@@ -1,30 +1,75 @@
 local json = require("Libs.dkjson")
 local config = require("config")
 
-local function GetScriptDirectory()
-    local scriptPath = debug.getinfo(1, "S").source
-    local scriptDir = scriptPath:match("@?(.*[\\/])"):gsub("[\\/]$", ""):match("(.*[\\/])")
-    return scriptDir or ""
+local function isWindowsHost()
+    return package.config:sub(1, 1) == "\\"
+end
+
+local function nativeSep()
+    return isWindowsHost() and "\\" or "/"
+end
+
+--- UE4SS on Wine often reports C:/ paths; Windows APIs need backslashes.
+local function toNativePath(path)
+    if not path then return path end
+    if isWindowsHost() then
+        return path:gsub("/", "\\")
+    end
+    return path:gsub("\\", "/")
+end
+
+--- Collapse . and .. so listing works reliably under Wine/CrossOver.
+local function resolvePath(path)
+    if not path or path == "" then return path end
+    local sep = nativeSep()
+    local drive = ""
+    local rest = path
+    local drivePrefix = path:match("^(%a:[\\/])")
+    if drivePrefix then
+        drive = drivePrefix:sub(1, 2)
+        rest = path:sub(#drivePrefix + 1)
+    end
+    local parts = {}
+    for part in rest:gmatch("[^/\\]+") do
+        if part == ".." then
+            if #parts > 0 then
+                parts[#parts] = nil
+            end
+        elseif part ~= "." and part ~= "" then
+            parts[#parts + 1] = part
+        end
+    end
+    local joined = table.concat(parts, sep)
+    if drive ~= "" then
+        return drive .. sep .. joined
+    end
+    return joined
 end
 
 --- Mod root (parent of Scripts/). Content JSON lives under game Content/DataTables.
 local function GetModRootDirectory()
-    return GetScriptDirectory()
+    if config.getModRoot then
+        return config.getModRoot()
+    end
+    local scriptPath = debug.getinfo(1, "S").source
+    local scriptDir = scriptPath:match("@?(.*[\\/])"):gsub("[\\/]$", ""):match("(.*[\\/])")
+    return (scriptDir or ""):gsub("[\\/]+$", "")
 end
 
 local function GetDataDirectoryPath()
-    local root = GetModRootDirectory():gsub("[\\/]+$", "")
-    local sep = root:find("\\") and "\\" or "/"
+    local root = toNativePath(GetModRootDirectory():gsub("[\\/]+$", ""))
+    local sep = nativeSep()
     local rel = tostring(config.dataTablesRelativePath or ""):gsub("[\\/]+$", "")
     if rel == "" then
         rel = tostring(config.defaults.dataTablesRelativePath):gsub("[\\/]+$", "")
     end
     rel = rel:gsub("/", sep):gsub("\\", sep)
-    return root .. sep .. rel .. sep
+    return toNativePath(resolvePath(root .. sep .. rel)) .. sep
 end
 
 local function normalizeDirForListing(dir)
-    local sep = dir:find("\\") and "\\" or "/"
+    dir = toNativePath(dir)
+    local sep = nativeSep()
     if dir:sub(-1) ~= sep and dir:sub(-1) ~= "/" and dir:sub(-1) ~= "\\" then
         dir = dir .. sep
     end
@@ -46,6 +91,8 @@ end
 -- Cached list of rel paths under the data dir; invalidated by SyncDataJsonFilesBaseline
 -- after each successful apply so that new/removed files are picked up next cycle.
 local _cachedRelPaths = nil
+local _loggedEmptyScan = false
+local _loggedDataRoot = false
 
 --- Ensures Content/DataTables exists (recursive when LuaFileSystem is available).
 local function EnsureDataDirectoryExists()
@@ -87,17 +134,77 @@ local function joinDataRootRel(rootNorm, rel)
     return rootNorm .. r
 end
 
+--- List subdirs via "dir /b" output file (works when io.popen is broken under Wine).
+local function enumeratePatchJsonRelPathsDirFile(rootNorm)
+    local out = {}
+    local root, sep = normalizeDirForListing(rootNorm)
+    root = root:gsub("[\\/]+$", "")
+    local tempDir = os.getenv("TEMP") or os.getenv("TMP") or "C:\\Windows\\Temp"
+    local subList = toNativePath(tempDir .. "\\dtp_subdirs.txt")
+    local jsonList = toNativePath(tempDir .. "\\dtp_json.txt")
+    os.execute('cmd /c if exist "' .. subList .. '" del /f /q "' .. subList .. '" >nul 2>&1')
+    os.execute('cmd /c dir /b /ad "' .. root .. '" > "' .. subList .. '" 2>&1')
+    local sf = io.open(subList, "r")
+    if not sf then
+        return out
+    end
+    for sub in sf:lines() do
+        sub = sub:match("^%s*(.-)%s*$")
+        if sub and sub ~= "" and sub ~= "." and sub ~= ".." then
+            os.execute('cmd /c if exist "' .. jsonList .. '" del /f /q "' .. jsonList .. '" >nul 2>&1')
+            os.execute('cmd /c dir /b "' .. root .. sep .. sub .. sep .. '*.json" > "' .. jsonList .. '" 2>&1')
+            local jf = io.open(jsonList, "r")
+            if jf then
+                for fname in jf:lines() do
+                    fname = fname:match("^%s*(.-)%s*$")
+                    if fname and fname ~= "" and fname:sub(1, 1) ~= "_" and fname:lower():match("%.json$") then
+                        out[#out + 1] = sub:gsub("\\", "/") .. "/" .. fname:gsub("\\", "/")
+                    end
+                end
+                jf:close()
+            end
+        end
+    end
+    sf:close()
+    table.sort(out)
+    return out
+end
+
+local function probeDataRootListing(rootNorm)
+    local root = (normalizeDirForListing(rootNorm)):gsub("[\\/]+$", "")
+    local tempDir = os.getenv("TEMP") or os.getenv("TMP") or "C:\\Windows\\Temp"
+    local probeFile = toNativePath(tempDir .. "\\dtp_probe.txt")
+    os.execute('cmd /c dir /b "' .. root .. '" > "' .. probeFile .. '" 2>&1')
+    local f = io.open(probeFile, "r")
+    if not f then
+        return "dir /b probe: could not read " .. probeFile
+    end
+    local lines = {}
+    for line in f:lines() do
+        line = line:match("^%s*(.-)%s*$")
+        if line and line ~= "" then
+            lines[#lines + 1] = line
+        end
+    end
+    f:close()
+    if #lines == 0 then
+        return "dir /b probe: folder empty or not visible inside the game process"
+    end
+    local preview = table.concat(lines, ", ")
+    if #preview > 180 then
+        preview = preview:sub(1, 180) .. "..."
+    end
+    return string.format("dir /b probe: %d entries (%s)", #lines, preview)
+end
+
 --- Paths like subdir/File.json under Content/DataTables (JSON only in immediate subfolders).
 local function enumeratePatchJsonRelPathsCmd(rootNorm)
     local out = {}
-    -- Single spawn using cmd for-loops to emit "subdir\file.json" pairs directly.
-    -- This avoids the path-resolution mismatch that occurs when the rootNorm
-    -- contains ".." components: dir /b /s returns fully-resolved paths, but our
-    -- rootNorm string is unresolved, so prefix-stripping would fail.
-    -- %~nxd = name of the subdirectory, %~nxf = name of the JSON file.
-    local q = (rootNorm:gsub("[\\/]+$", "")):gsub("/", "\\")
+    local q = (normalizeDirForListing(rootNorm)):gsub("[\\/]+$", "")
     local h = io.popen('cmd /c for /d %d in ("' .. q .. '\\*") do @for %f in ("%d\\*.json") do @echo %~nxd\\%~nxf 2>nul')
-    if not h then return out end
+    if not h then
+        return out
+    end
     for line in h:lines() do
         line = line:match("^%s*(.-)%s*$")
         if line and line ~= "" then
@@ -115,31 +222,75 @@ local function enumeratePatchJsonRelPathsCmd(rootNorm)
     return out
 end
 
-local function enumeratePatchJsonRelPaths()
-    if _cachedRelPaths then return _cachedRelPaths end
-    local rootNorm = getDataDirNorm()
+local function enumeratePatchJsonRelPathsLfs(rootNorm)
     local out = {}
-    if okLfs and lfs and lfs.dir and lfs.attributes then
-        for sub in lfs.dir(rootNorm) do
-            if sub ~= "." and sub ~= ".." then
-                local fullSub = rootNorm .. sub
-                local a = lfs.attributes(fullSub)
-                if a and a.mode == "directory" then
-                    local subDir = normalizeDirForListing(fullSub)
-                    for f in lfs.dir(subDir) do
-                        if f ~= "." and f ~= ".." and f:sub(1, 1) ~= "_" and f:lower():match("%.json$") then
-                            out[#out + 1] = sub:gsub("\\", "/") .. "/" .. f:gsub("\\", "/")
-                        end
+    if not (okLfs and lfs and lfs.dir and lfs.attributes) then
+        return out
+    end
+    rootNorm = normalizeDirForListing(rootNorm)
+    for sub in lfs.dir(rootNorm) do
+        if sub ~= "." and sub ~= ".." then
+            local fullSub = rootNorm .. sub
+            local a = lfs.attributes(fullSub)
+            if a and a.mode == "directory" then
+                local subDir = normalizeDirForListing(fullSub)
+                for f in lfs.dir(subDir) do
+                    if f ~= "." and f ~= ".." and f:sub(1, 1) ~= "_" and f:lower():match("%.json$") then
+                        out[#out + 1] = sub:gsub("\\", "/") .. "/" .. f:gsub("\\", "/")
                     end
                 end
             end
         end
-        table.sort(out)
-    else
-        out = enumeratePatchJsonRelPathsCmd(rootNorm)
     end
-    _cachedRelPaths = out
-    return _cachedRelPaths
+    table.sort(out)
+    return out
+end
+
+local function enumeratePatchJsonRelPaths()
+    if _cachedRelPaths and #_cachedRelPaths > 0 then
+        return _cachedRelPaths
+    end
+    local rootNorm = getDataDirNorm()
+    if not _loggedDataRoot then
+        _loggedDataRoot = true
+        config.Log(string.format(
+            "[BetterGameplay] Patch data root: %s\n  (from config dataTablesRelativePath=%q)\n",
+            rootNorm:gsub("[\\/]+$", ""),
+            tostring(config.dataTablesRelativePath or "")
+        ))
+    end
+    local out = {}
+    if isWindowsHost() then
+        out = enumeratePatchJsonRelPathsDirFile(rootNorm)
+        if #out == 0 then
+            out = enumeratePatchJsonRelPathsCmd(rootNorm)
+        end
+        if #out == 0 then
+            out = enumeratePatchJsonRelPathsLfs(rootNorm)
+        end
+    else
+        out = enumeratePatchJsonRelPathsLfs(rootNorm)
+        if #out == 0 then
+            out = enumeratePatchJsonRelPathsDirFile(rootNorm)
+        end
+        if #out == 0 then
+            out = enumeratePatchJsonRelPathsCmd(rootNorm)
+        end
+    end
+    if #out == 0 and not _loggedEmptyScan then
+        _loggedEmptyScan = true
+        config.Log(string.format(
+            "[BetterGameplay] No patch JSON found under:\n  %s\n  Expected layout: <this folder>/YourMod/SomeDataTable.json\n  %s\n",
+            rootNorm:gsub("[\\/]+$", ""),
+            probeDataRootListing(rootNorm)
+        ))
+    end
+    if #out > 0 then
+        _cachedRelPaths = out
+    else
+        _cachedRelPaths = nil
+    end
+    return out
 end
 
 --- Fingerprint for change detection: mod time + size if lfs, else size + djb2 hash (full read).
@@ -466,8 +617,11 @@ local function ApplyAllDiscoveredPatches(getPatchOptions)
     local rootNorm = getDataDirNorm()
     local relPaths = enumeratePatchJsonRelPaths()
     if #relPaths == 0 then
-        return true
+        _cachedRelPaths = nil
+        return false
     end
+
+    config.Log(string.format("[BetterGameplay] Found %d patch JSON file(s)\n", #relPaths))
 
     local byBasename = {}
     for _, rel in ipairs(relPaths) do

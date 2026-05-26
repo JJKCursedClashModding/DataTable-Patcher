@@ -48,6 +48,14 @@ local M = {
 
 
 
+function M.getModRoot()
+
+	return getModRootDirectory()
+
+end
+
+
+
 function M.getPath()
 
 	local root = getModRootDirectory()
